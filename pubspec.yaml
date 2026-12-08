@@ -39,6 +39,12 @@ dependencies:
   flutter_pty: ^0.4.2
   path: ^1.9.1
 
+# xterm 4.0.0 with a fix for where the IME caret is reported (see
+# packages/xterm/TEMAE.md).
+dependency_overrides:
+  xterm:
+    path: packages/xterm
+
 dev_dependencies:
   flutter_test:
     sdk: flutter
