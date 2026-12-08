@@ -140,11 +140,13 @@ class LangDetector {
 
     final result = <LangInfo>[];
     for (final MapEntry(key: spec, value: folder) in found.entries) {
-      result.add(LangInfo(
-        name: await _displayName(spec, folder),
-        version: await _version(spec, folder, env),
-        pinned: await _pinned(spec, folder, stopAt ?? folder),
-      ));
+      result.add(
+        LangInfo(
+          name: await _displayName(spec, folder),
+          version: await _version(spec, folder, env),
+          pinned: await _pinned(spec, folder, stopAt ?? folder),
+        ),
+      );
     }
     return result;
   }
@@ -153,8 +155,7 @@ class LangDetector {
   Future<String> _displayName(LangSpec spec, String folder) async {
     if (spec.name != 'Flutter') return spec.name;
     try {
-      final pubspec =
-          await File(p.join(folder, 'pubspec.yaml')).readAsString();
+      final pubspec = await File(p.join(folder, 'pubspec.yaml')).readAsString();
       return RegExp(r'sdk:\s*flutter').hasMatch(pubspec) ? 'Flutter' : 'Dart';
     } on Object {
       return 'Dart';
@@ -162,7 +163,10 @@ class LangDetector {
   }
 
   Future<String?> _version(
-      LangSpec spec, String folder, Map<String, String>? env) async {
+    LangSpec spec,
+    String folder,
+    Map<String, String>? env,
+  ) async {
     final key = '${spec.name}|$folder|${env?['PATH']}';
     if (_versionCache.containsKey(key)) return _versionCache[key];
     String? version;
@@ -196,8 +200,9 @@ class LangDetector {
       if (spec.toolVersionsKey != null) {
         final tv = File(p.join(current, '.tool-versions'));
         if (await tv.exists()) {
-          final pin =
-              parseToolVersions(await tv.readAsString())[spec.toolVersionsKey];
+          final pin = parseToolVersions(
+            await tv.readAsString(),
+          )[spec.toolVersionsKey];
           if (pin != null) return pin;
         }
       }

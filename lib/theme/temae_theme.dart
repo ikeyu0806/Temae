@@ -17,11 +17,11 @@ const TerminalStyle kTerminalStyle = TerminalStyle(
 );
 
 TextStyle monoStyle(Color color, {double fontSize = 12}) => TextStyle(
-      fontFamily: kMonoFontFamily,
-      fontFamilyFallback: kMonoFontFallback,
-      fontSize: fontSize,
-      color: color,
-    );
+  fontFamily: kMonoFontFamily,
+  fontFamilyFallback: kMonoFontFallback,
+  fontSize: fontSize,
+  color: color,
+);
 
 ThemeData buildTemaeTheme(TemaePalette p) {
   final scheme = p.isDark ? ColorScheme.dark : ColorScheme.light;

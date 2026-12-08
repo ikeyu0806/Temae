@@ -78,13 +78,19 @@ class ShellState extends ChangeNotifier {
       case '777':
         // OSC 777 ; notify ; title ; body
         if (args.isNotEmpty && args.first == 'notify') {
-          _notify(args.length > 1 ? args[1] : '',
-              args.length > 2 ? args.sublist(2).join(';') : '');
+          _notify(
+            args.length > 1 ? args[1] : '',
+            args.length > 2 ? args.sublist(2).join(';') : '',
+          );
         }
     }
   }
 
-  void handleBell() => _notify('', '');
+  /// A bell counts only while a command runs: at the prompt it is just tab
+  /// completion or a mistyped key.
+  void handleBell() {
+    if (last?.isRunning ?? false) _notify('', '');
+  }
 
   void _setCwd(String url) {
     final uri = Uri.tryParse(url);
@@ -107,11 +113,9 @@ class ShellState extends ChangeNotifier {
       case 'C':
         final command = _pendingCommand ?? '';
         _pendingCommand = null;
-        _history.add(CommandRecord(
-          command: command,
-          cwd: _cwd,
-          startedAt: _clock(),
-        ));
+        _history.add(
+          CommandRecord(command: command, cwd: _cwd, startedAt: _clock()),
+        );
         notifyListeners();
       case 'D':
         final running = _history.isNotEmpty && _history.last.isRunning

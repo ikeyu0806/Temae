@@ -30,8 +30,10 @@ u UU N... 100644 100644 100644 100644 a b c lib/d.dart
     });
 
     test('shows a short hash when HEAD is detached', () {
-      final info = GitInfo.parse('# branch.oid 47adfb8abc\n'
-          '# branch.head (detached)\n')!;
+      final info = GitInfo.parse(
+        '# branch.oid 47adfb8abc\n'
+        '# branch.head (detached)\n',
+      )!;
       expect(info.detached, isTrue);
       expect(info.branch, '47adfb8');
     });
@@ -59,9 +61,11 @@ region = asia-northeast1
 
     test('does not call every project production', () {
       for (final project in ['shop-api-dev', 'product-catalog', 'stg-1']) {
-        expect(GcpInfo.parse('x', '[core]\nproject = $project').looksProduction,
-            isFalse,
-            reason: project);
+        expect(
+          GcpInfo.parse('x', '[core]\nproject = $project').looksProduction,
+          isFalse,
+          reason: project,
+        );
       }
     });
 
@@ -80,8 +84,10 @@ region = asia-northeast1
 
   group('LangDetector', () {
     test('parses .tool-versions', () {
-      expect(LangDetector.parseToolVersions('nodejs 22.1.0 # lts\npython 3.12'),
-          {'nodejs': '22.1.0', 'python': '3.12'});
+      expect(
+        LangDetector.parseToolVersions('nodejs 22.1.0 # lts\npython 3.12'),
+        {'nodejs': '22.1.0', 'python': '3.12'},
+      );
     });
 
     test('finds markers up to the repo root and reads the pin', () async {
@@ -91,15 +97,17 @@ region = asia-northeast1
       await File(p.join(root.path, '.nvmrc')).writeAsString('v20\n');
       final sub = await Directory(p.join(root.path, 'src')).create();
 
-      final langs = await LangDetector(specs: [
-        LangSpec(
-          name: 'Node',
-          markers: ['package.json'],
-          versionCommand: ['echo', 'v20.11.1'],
-          versionPattern: RegExp(r'v?(\d+\.\d+\.\d+)'),
-          pinFiles: ['.nvmrc'],
-        ),
-      ]).detect(sub.path, stopAt: root.path);
+      final langs = await LangDetector(
+        specs: [
+          LangSpec(
+            name: 'Node',
+            markers: ['package.json'],
+            versionCommand: ['echo', 'v20.11.1'],
+            versionPattern: RegExp(r'v?(\d+\.\d+\.\d+)'),
+            pinFiles: ['.nvmrc'],
+          ),
+        ],
+      ).detect(sub.path, stopAt: root.path);
 
       expect(langs.single.name, 'Node');
       expect(langs.single.version, '20.11.1');
@@ -108,9 +116,14 @@ region = asia-northeast1
     });
 
     test('flags a version that does not match the pin', () {
-      expect(const LangInfo(name: 'Node', version: '22.1.0', pinned: '20')
-              .mismatched,
-          isTrue);
+      expect(
+        const LangInfo(
+          name: 'Node',
+          version: '22.1.0',
+          pinned: '20',
+        ).mismatched,
+        isTrue,
+      );
     });
   });
 

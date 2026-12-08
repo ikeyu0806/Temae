@@ -52,37 +52,35 @@ class TemaePalette {
   final List<Color> ansi;
 
   static TemaePalette of(BuildContext context) =>
-      MediaQuery.platformBrightnessOf(context) == Brightness.dark
-          ? night
-          : day;
+      MediaQuery.platformBrightnessOf(context) == Brightness.dark ? night : day;
 
   bool get isDark => brightness == Brightness.dark;
 
   TerminalTheme get terminalTheme => TerminalTheme(
-        cursor: accentText,
-        selection: selection,
-        foreground: text,
-        background: surface,
-        black: ansi[0],
-        red: ansi[1],
-        green: ansi[2],
-        yellow: ansi[3],
-        blue: ansi[4],
-        magenta: ansi[5],
-        cyan: ansi[6],
-        white: ansi[7],
-        brightBlack: ansi[8],
-        brightRed: ansi[9],
-        brightGreen: ansi[10],
-        brightYellow: ansi[11],
-        brightBlue: ansi[12],
-        brightMagenta: ansi[13],
-        brightCyan: ansi[14],
-        brightWhite: ansi[15],
-        searchHitBackground: warningBg,
-        searchHitBackgroundCurrent: warning,
-        searchHitForeground: text,
-      );
+    cursor: accentText,
+    selection: selection,
+    foreground: text,
+    background: surface,
+    black: ansi[0],
+    red: ansi[1],
+    green: ansi[2],
+    yellow: ansi[3],
+    blue: ansi[4],
+    magenta: ansi[5],
+    cyan: ansi[6],
+    white: ansi[7],
+    brightBlack: ansi[8],
+    brightRed: ansi[9],
+    brightGreen: ansi[10],
+    brightYellow: ansi[11],
+    brightBlue: ansi[12],
+    brightMagenta: ansi[13],
+    brightCyan: ansi[14],
+    brightWhite: ansi[15],
+    searchHitBackground: warningBg,
+    searchHitBackgroundCurrent: warning,
+    searchHitForeground: text,
+  );
 
   static const TemaePalette day = TemaePalette(
     brightness: Brightness.light,

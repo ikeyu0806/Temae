@@ -3,15 +3,38 @@ import 'dart:io';
 import 'package:material_ui/material_ui.dart';
 
 import 'app.dart';
+import 'attention/attention_center.dart';
+import 'attention/attention_server.dart';
+import 'attention/claude_hooks.dart';
+import 'attention/claude_setup.dart';
+import 'attention/native_bridge.dart';
 import 'shell/shell_integration.dart';
 
-void main(List<String> args) {
+Future<void> main(List<String> args) async {
   WidgetsFlutterBinding.ensureInitialized();
   final integration = ShellIntegration()..install();
-  runApp(TemaeApp(
-    integration: integration,
-    initialFolder: initialFolderFromArgs(args),
-  ));
+
+  final server = AttentionServer(integration.socketPath);
+  try {
+    await server.start();
+  } on SocketException catch (e) {
+    // Without the socket, OSC notifications and bells still light the lantern.
+    stderr.writeln('temae: could not listen on ${integration.socketPath}: $e');
+  }
+  final attention = AttentionCenter(
+    bridge: NativeBridge(),
+    events: server.events,
+  );
+  final claudeSetup = ClaudeSetup(ClaudeHooks(cliPath: integration.cliPath));
+
+  runApp(
+    TemaeApp(
+      integration: integration,
+      attention: attention,
+      claudeSetup: claudeSetup,
+      initialFolder: initialFolderFromArgs(args),
+    ),
+  );
 }
 
 /// Returns the first launch argument that names an existing directory.

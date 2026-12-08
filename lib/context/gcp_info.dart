@@ -17,8 +17,9 @@ class GcpInfo {
   final String? project;
   final String? region;
 
-  static final RegExp _prodPattern =
-      RegExp(r'(^|[-_.])(prod|prd|production|live)([-_.]|$)');
+  static final RegExp _prodPattern = RegExp(
+    r'(^|[-_.])(prod|prd|production|live)([-_.]|$)',
+  );
 
   /// Whether the project looks like production, so the header can warn.
   bool get looksProduction =>
@@ -39,8 +40,9 @@ class GcpInfo {
       }
       final eq = line.indexOf('=');
       if (eq < 0 || section == null) continue;
-      values['$section.${line.substring(0, eq).trim()}'] =
-          line.substring(eq + 1).trim();
+      values['$section.${line.substring(0, eq).trim()}'] = line
+          .substring(eq + 1)
+          .trim();
     }
     return GcpInfo(
       configName: configName,
@@ -53,8 +55,8 @@ class GcpInfo {
   /// Reads the active configuration, or null if gcloud is not set up.
   static Future<GcpInfo?> load({Map<String, String>? env}) async {
     final e = env ?? Platform.environment;
-    final dir = e['CLOUDSDK_CONFIG'] ??
-        p.join(e['HOME'] ?? '', '.config', 'gcloud');
+    final dir =
+        e['CLOUDSDK_CONFIG'] ?? p.join(e['HOME'] ?? '', '.config', 'gcloud');
     try {
       var name = e['CLOUDSDK_ACTIVE_CONFIG_NAME'];
       if (name == null || name.isEmpty) {

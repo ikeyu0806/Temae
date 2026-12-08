@@ -1,20 +1,26 @@
+import 'package:flutter/foundation.dart';
+
 import 'dart:io';
 
 import 'package:material_ui/material_ui.dart';
 import 'package:path/path.dart' as p;
 
+import '../attention/attention.dart';
 import '../context/gcp_info.dart';
 import '../context/git_info.dart';
 import '../context/lang_info.dart';
 import '../context/pane_context.dart';
 import '../theme/temae_palette.dart';
 import '../theme/temae_theme.dart';
+import 'attention_badge.dart';
 
-/// The line above each terminal: folder, branch, languages and GCP login.
+/// The line above each terminal: folder, branch, languages, the AI's
+/// attention and GCP login.
 class PaneHeader extends StatelessWidget {
-  const PaneHeader({super.key, required this.pane});
+  const PaneHeader({super.key, required this.pane, required this.attention});
 
   final PaneContext pane;
+  final ValueListenable<Attention> attention;
 
   @override
   Widget build(BuildContext context) {
@@ -38,9 +44,10 @@ class PaneHeader extends StatelessWidget {
                   child: Text(
                     _folderLabel(cwd),
                     style: TextStyle(
-                        fontSize: 12.5,
-                        fontWeight: FontWeight.w500,
-                        color: pal.text),
+                      fontSize: 12.5,
+                      fontWeight: FontWeight.w500,
+                      color: pal.text,
+                    ),
                   ),
                 ),
               if (pane.git != null) ...[
@@ -52,6 +59,8 @@ class PaneHeader extends StatelessWidget {
                 _LangChip(info: lang, pal: pal),
               ],
               const Spacer(),
+              AttentionBadge(attention: attention),
+              const SizedBox(width: 10),
               if (pane.gcp != null) _GcpChip(info: pane.gcp!, pal: pal),
             ],
           ),
@@ -85,28 +94,39 @@ class _GitChip extends StatelessWidget {
         if (info.ahead > 0) '未プッシュ ${info.ahead}',
         if (info.behind > 0) '未取り込み ${info.behind}',
       ].join('\n'),
-      child: Row(mainAxisSize: MainAxisSize.min, children: [
-        Icon(Icons.call_split, size: 13, color: pal.accentText),
-        const SizedBox(width: 4),
-        Text(info.branch, style: monoStyle(pal.accentText)),
-        if (dirty > 0) ...[
-          const SizedBox(width: 6),
-          Text('●$dirty', style: monoStyle(pal.warning, fontSize: 11)),
-        ],
-        if (info.conflicts > 0) ...[
-          const SizedBox(width: 6),
-          Text('衝突${info.conflicts}',
-              style: monoStyle(pal.failure, fontSize: 11)),
-        ],
-        if (info.ahead > 0) ...[
-          const SizedBox(width: 6),
-          Text('↑${info.ahead}', style: monoStyle(pal.textMuted, fontSize: 11)),
-        ],
-        if (info.behind > 0) ...[
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(Icons.call_split, size: 13, color: pal.accentText),
           const SizedBox(width: 4),
-          Text('↓${info.behind}', style: monoStyle(pal.textMuted, fontSize: 11)),
+          Text(info.branch, style: monoStyle(pal.accentText)),
+          if (dirty > 0) ...[
+            const SizedBox(width: 6),
+            Text('●$dirty', style: monoStyle(pal.warning, fontSize: 11)),
+          ],
+          if (info.conflicts > 0) ...[
+            const SizedBox(width: 6),
+            Text(
+              '衝突${info.conflicts}',
+              style: monoStyle(pal.failure, fontSize: 11),
+            ),
+          ],
+          if (info.ahead > 0) ...[
+            const SizedBox(width: 6),
+            Text(
+              '↑${info.ahead}',
+              style: monoStyle(pal.textMuted, fontSize: 11),
+            ),
+          ],
+          if (info.behind > 0) ...[
+            const SizedBox(width: 4),
+            Text(
+              '↓${info.behind}',
+              style: monoStyle(pal.textMuted, fontSize: 11),
+            ),
+          ],
         ],
-      ]),
+      ),
     );
   }
 }
@@ -121,11 +141,19 @@ class _LangChip extends StatelessWidget {
   Widget build(BuildContext context) {
     final color = info.mismatched ? pal.warning : pal.textSecondary;
     final label = Text.rich(
-      TextSpan(children: [
-        TextSpan(text: info.name, style: TextStyle(fontSize: 12, color: color)),
-        if (info.version != null)
-          TextSpan(text: ' ${info.version}', style: monoStyle(color, fontSize: 11.5)),
-      ]),
+      TextSpan(
+        children: [
+          TextSpan(
+            text: info.name,
+            style: TextStyle(fontSize: 12, color: color),
+          ),
+          if (info.version != null)
+            TextSpan(
+              text: ' ${info.version}',
+              style: monoStyle(color, fontSize: 11.5),
+            ),
+        ],
+      ),
     );
     final tip = [
       if (info.version == null) '${info.name} が PATH に見つかりません',
@@ -158,20 +186,32 @@ class _GcpChip extends StatelessWidget {
         padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
         decoration: prod
             ? BoxDecoration(
-                color: pal.warningBg, borderRadius: BorderRadius.circular(10))
+                color: pal.warningBg,
+                borderRadius: BorderRadius.circular(10),
+              )
             : null,
-        child: Row(mainAxisSize: MainAxisSize.min, children: [
-          Icon(prod ? Icons.warning_amber_rounded : Icons.cloud_outlined,
-              size: 14, color: fg),
-          const SizedBox(width: 5),
-          Text(info.project ?? '（プロジェクト未設定）',
-              style: monoStyle(fg, fontSize: 11.5)),
-          if (info.account != null) ...[
-            const SizedBox(width: 6),
-            Text(_shortAccount(info.account!),
-                style: TextStyle(fontSize: 11.5, color: pal.textMuted)),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(
+              prod ? Icons.warning_amber_rounded : Icons.cloud_outlined,
+              size: 14,
+              color: fg,
+            ),
+            const SizedBox(width: 5),
+            Text(
+              info.project ?? '（プロジェクト未設定）',
+              style: monoStyle(fg, fontSize: 11.5),
+            ),
+            if (info.account != null) ...[
+              const SizedBox(width: 6),
+              Text(
+                _shortAccount(info.account!),
+                style: TextStyle(fontSize: 11.5, color: pal.textMuted),
+              ),
+            ],
           ],
-        ]),
+        ),
       ),
     );
   }

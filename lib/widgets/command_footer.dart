@@ -26,23 +26,27 @@ class CommandFooter extends StatelessWidget {
                 : pal.surface,
             border: Border(top: BorderSide(color: pal.border)),
           ),
-          child: Row(children: [
-            if (last == null)
-              Text(
-                shell.integrated ? 'お手前をどうぞ' : 'シェルを準備しています…',
-                style: TextStyle(fontSize: 11.5, color: pal.textMuted),
-              )
-            else
-              Expanded(child: _LastCommand(record: last, pal: pal)),
-            if (shell.history.isNotEmpty) ...[
-              const SizedBox(width: 12),
-              Text(
-                '${shell.history.length}手'
-                '${shell.failureCount > 0 ? ' · 失敗 ${shell.failureCount}' : ''}',
-                style: TextStyle(fontSize: 11, color: pal.textMuted),
-              ),
+          child: Row(
+            children: [
+              if (last == null)
+                Text(
+                  shell.integrated ? 'お手前をどうぞ' : 'シェルを準備しています…',
+                  style: TextStyle(fontSize: 11.5, color: pal.textMuted),
+                )
+              else
+                Expanded(
+                  child: _LastCommand(record: last, pal: pal),
+                ),
+              if (shell.history.isNotEmpty) ...[
+                const SizedBox(width: 12),
+                Text(
+                  '${shell.history.length}手'
+                  '${shell.failureCount > 0 ? ' · 失敗 ${shell.failureCount}' : ''}',
+                  style: TextStyle(fontSize: 11, color: pal.textMuted),
+                ),
+              ],
             ],
-          ]),
+          ),
         );
       },
     );
@@ -62,34 +66,42 @@ class _LastCommand extends StatelessWidget {
     final color = running
         ? pal.textMuted
         : ok
-            ? pal.success
-            : pal.failure;
-    return Row(children: [
-      StatusMark(running: running, ok: ok, color: color),
-      const SizedBox(width: 8),
-      Flexible(
-        child: Text(
-          record.command.isEmpty ? '（コマンド）' : record.command,
-          overflow: TextOverflow.ellipsis,
-          style: monoStyle(running ? pal.textSecondary : pal.text,
-              fontSize: 11.5),
-        ),
-      ),
-      const SizedBox(width: 10),
-      if (running)
-        Text('実行中', style: TextStyle(fontSize: 11, color: pal.textMuted))
-      else ...[
-        if (!ok)
-          Text(
-            record.exitCode == null ? '失敗' : 'exit ${record.exitCode}',
-            style: monoStyle(pal.failure, fontSize: 11)
-                .copyWith(fontWeight: FontWeight.w500),
+        ? pal.success
+        : pal.failure;
+    return Row(
+      children: [
+        StatusMark(running: running, ok: ok, color: color),
+        const SizedBox(width: 8),
+        Flexible(
+          child: Text(
+            record.command.isEmpty ? '（コマンド）' : record.command,
+            overflow: TextOverflow.ellipsis,
+            style: monoStyle(
+              running ? pal.textSecondary : pal.text,
+              fontSize: 11.5,
+            ),
           ),
-        if (!ok) const SizedBox(width: 10),
-        Text(formatDuration(record.duration!),
-            style: monoStyle(pal.textMuted, fontSize: 11)),
+        ),
+        const SizedBox(width: 10),
+        if (running)
+          Text('実行中', style: TextStyle(fontSize: 11, color: pal.textMuted))
+        else ...[
+          if (!ok)
+            Text(
+              record.exitCode == null ? '失敗' : 'exit ${record.exitCode}',
+              style: monoStyle(
+                pal.failure,
+                fontSize: 11,
+              ).copyWith(fontWeight: FontWeight.w500),
+            ),
+          if (!ok) const SizedBox(width: 10),
+          Text(
+            formatDuration(record.duration!),
+            style: monoStyle(pal.textMuted, fontSize: 11),
+          ),
+        ],
       ],
-    ]);
+    );
   }
 }
 

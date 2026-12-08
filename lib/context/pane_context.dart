@@ -12,7 +12,7 @@ import 'lang_info.dart';
 /// when the folder or PATH changes and after every command.
 class PaneContext extends ChangeNotifier {
   PaneContext(this.shell, {LangDetector? detector})
-      : _detector = detector ?? LangDetector() {
+    : _detector = detector ?? LangDetector() {
     shell.addListener(_onShellChanged);
     _schedule();
   }
@@ -35,7 +35,8 @@ class PaneContext extends ChangeNotifier {
   void _onShellChanged() {
     final last = shell.last;
     final running = last?.isRunning ?? false;
-    final changed = shell.cwd != _lastCwd ||
+    final changed =
+        shell.cwd != _lastCwd ||
         shell.path != _lastPath ||
         shell.history.length != _lastHistoryLength ||
         running != _lastRunning;
@@ -76,8 +77,11 @@ class PaneContext extends ChangeNotifier {
     notifyListeners();
 
     if (dirChanged) {
-      final found = await _detector.detect(cwd,
-          stopAt: results[2] as String?, env: env);
+      final found = await _detector.detect(
+        cwd,
+        stopAt: results[2] as String?,
+        env: env,
+      );
       if (_disposed || generation != _generation) return;
       langs = found;
       notifyListeners();
@@ -86,9 +90,12 @@ class PaneContext extends ChangeNotifier {
 
   static Future<String?> _repoRoot(String dir, Map<String, String> env) async {
     try {
-      final r = await Process.run('git', ['rev-parse', '--show-toplevel'],
-              workingDirectory: dir, environment: env)
-          .timeout(const Duration(seconds: 3));
+      final r = await Process.run(
+        'git',
+        ['rev-parse', '--show-toplevel'],
+        workingDirectory: dir,
+        environment: env,
+      ).timeout(const Duration(seconds: 3));
       return r.exitCode == 0 ? (r.stdout as String).trim() : null;
     } on Object {
       return null;

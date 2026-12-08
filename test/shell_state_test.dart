@@ -20,8 +20,10 @@ void main() {
   });
 
   test('records commands with their exit codes through xterm', () {
-    terminal.write('\x1b]7;file://host/Users/me/work%20dir\x07'
-        '\x1b]133;A\x07\$ ');
+    terminal.write(
+      '\x1b]7;file://host/Users/me/work%20dir\x07'
+      '\x1b]133;A\x07\$ ',
+    );
     expect(state.cwd, '/Users/me/work dir');
     expect(state.integrated, isTrue);
 
@@ -37,8 +39,10 @@ void main() {
     expect(state.last!.duration, const Duration(milliseconds: 2400));
     expect(state.failureCount, 1);
 
-    terminal.write('\x1b]7771;cmd;${b64('true')}\x07\x1b]133;C\x07'
-        '\x1b]133;D;0\x07');
+    terminal.write(
+      '\x1b]7771;cmd;${b64('true')}\x07\x1b]133;C\x07'
+      '\x1b]133;D;0\x07',
+    );
     expect(state.last!.succeeded, isTrue);
     expect(state.history, hasLength(2));
     expect(state.failureCount, 1);
@@ -64,8 +68,10 @@ void main() {
     ]);
   });
 
-  test('a bell counts as a notice', () {
+  test('a bell counts only while a command runs', () {
     terminal.write('\x07');
+    expect(state.notices, isEmpty);
+    terminal.write('\x1b]7771;cmd;${b64('claude')}\x07\x1b]133;C\x07\x07');
     expect(state.notices, hasLength(1));
   });
 }
