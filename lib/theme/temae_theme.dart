@@ -56,3 +56,37 @@ ThemeData buildTemaeTheme(TemaePalette p) {
     ),
   );
 }
+
+/// 明朝 for names and the brand: the calm, brushed voice of the app.
+/// Hiragino Mincho ships with macOS.
+const String kMinchoFamily = 'Hiragino Mincho ProN';
+const List<String> kMinchoFallback = ['YuMincho', 'ZenKakuGothicNew'];
+
+TextStyle minchoStyle(
+  Color color, {
+  double fontSize = 14,
+  FontWeight? weight,
+  double? letterSpacing,
+}) => TextStyle(
+  fontFamily: kMinchoFamily,
+  fontFamilyFallback: kMinchoFallback,
+  fontSize: fontSize,
+  fontWeight: weight,
+  letterSpacing: letterSpacing,
+  color: color,
+);
+
+/// The terminal's text at [fontSize]; line height grows a little with size.
+TerminalStyle terminalStyle(double fontSize) => TerminalStyle(
+  fontSize: fontSize,
+  height: 1.35,
+  fontFamily: kMonoFontFamily,
+  fontFamilyFallback: kMonoFontFallback,
+);
+
+/// `/Users/me/work/app` → `~/work/app`.
+String tildePath(String path, String? home) {
+  if (home == null || home.isEmpty) return path;
+  if (path == home) return '~';
+  return path.startsWith('$home/') ? '~${path.substring(home.length)}' : path;
+}

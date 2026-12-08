@@ -8,6 +8,7 @@ import 'attention/attention_server.dart';
 import 'attention/claude_hooks.dart';
 import 'attention/claude_setup.dart';
 import 'attention/native_bridge.dart';
+import 'settings/temae_settings.dart';
 import 'shell/shell_integration.dart';
 
 Future<void> main(List<String> args) async {
@@ -26,12 +27,16 @@ Future<void> main(List<String> args) async {
     events: server.events,
   );
   final claudeSetup = ClaudeSetup(ClaudeHooks(cliPath: integration.cliPath));
+  final settings = await TemaeSettings.load(
+    TemaeSettings.defaultPath(integration.root),
+  );
 
   runApp(
     TemaeApp(
       integration: integration,
       attention: attention,
       claudeSetup: claudeSetup,
+      settings: settings,
       initialFolder: initialFolderFromArgs(args),
     ),
   );

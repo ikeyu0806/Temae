@@ -4,6 +4,7 @@ import UserNotifications
 
 class MainFlutterWindow: NSWindow, UNUserNotificationCenterDelegate {
   private var attentionChannel: FlutterMethodChannel?
+  private var windowChannel: FlutterMethodChannel?
 
   override func awakeFromNib() {
     let project = FlutterDartProject()
@@ -13,12 +14,44 @@ class MainFlutterWindow: NSWindow, UNUserNotificationCenterDelegate {
     let windowFrame = self.frame
     self.contentViewController = flutterViewController
     self.setFrame(windowFrame, display: true)
-    self.minSize = NSSize(width: 520, height: 320)
+    self.minSize = NSSize(width: 640, height: 360)
+
+    // Temae draws its own title area (the washi room), so the title bar is
+    // transparent and the content runs under the traffic lights.
+    self.titleVisibility = .hidden
+    self.titlebarAppearsTransparent = true
+    self.styleMask.insert(.fullSizeContentView)
+    self.isOpaque = true
+    self.backgroundColor = NSColor(srgbRed: 0xEB / 255, green: 0xE5 / 255, blue: 0xD8 / 255, alpha: 1)
 
     RegisterGeneratedPlugins(registry: flutterViewController)
     setUpAttention(flutterViewController)
+    setUpWindowChannel(flutterViewController)
 
     super.awakeFromNib()
+  }
+
+  // MARK: - Window dragging from Temae's own title area
+
+  private func setUpWindowChannel(_ controller: FlutterViewController) {
+    let channel = FlutterMethodChannel(
+      name: "dev.ikeyu.temae/window",
+      binaryMessenger: controller.engine.binaryMessenger)
+    channel.setMethodCallHandler { [weak self] call, result in
+      switch call.method {
+      case "startDrag":
+        if let event = NSApp.currentEvent ?? self?.currentEvent {
+          self?.performDrag(with: event)
+        }
+        result(nil)
+      case "zoom":
+        self?.zoom(nil)
+        result(nil)
+      default:
+        result(FlutterMethodNotImplemented)
+      }
+    }
+    windowChannel = channel
   }
 
   // MARK: - Attention (AI CLIs waiting for you)

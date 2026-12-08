@@ -11,6 +11,7 @@ import 'attention_badge.dart';
 import 'claude_banner.dart';
 import 'command_footer.dart';
 import 'pane_header.dart';
+import 'washi.dart';
 
 /// A terminal with its header (branch, languages, GCP, attention) and footer
 /// (how the last command ended).
@@ -21,12 +22,18 @@ class TerminalPane extends StatelessWidget {
     required this.paneContext,
     required this.claudeSetup,
     this.focusNode,
+    this.fontSize = 13,
+    this.onShortcut,
   });
 
   final TerminalSession session;
   final PaneContext paneContext;
   final ClaudeSetup claudeSetup;
   final FocusNode? focusNode;
+  final double fontSize;
+
+  /// The window's shortcuts get each key first (⌘T, ⌘1, ⌘＋ …).
+  final bool Function(KeyEvent event)? onShortcut;
 
   @override
   Widget build(BuildContext context) {
@@ -35,7 +42,9 @@ class TerminalPane extends StatelessWidget {
       attention: session.attention,
       child: Column(
         children: [
-          PaneHeader(pane: paneContext, attention: session.attention),
+          WindowDragArea(
+            child: PaneHeader(pane: paneContext, attention: session.attention),
+          ),
           Expanded(
             child: ColoredBox(
               color: pal.surface,
@@ -43,13 +52,16 @@ class TerminalPane extends StatelessWidget {
                 session.terminal,
                 controller: session.controller,
                 focusNode: focusNode,
-                autofocus: true,
+                autofocus: false,
                 theme: pal.terminalTheme,
-                textStyle: kTerminalStyle,
-                padding: const EdgeInsets.fromLTRB(14, 10, 10, 6),
+                textStyle: terminalStyle(fontSize),
+                padding: const EdgeInsets.fromLTRB(18, 12, 12, 8),
                 keyboardAppearance: pal.brightness,
                 cursorType: TerminalCursorType.verticalBar,
                 onKeyEvent: (node, event) {
+                  if (onShortcut?.call(event) ?? false) {
+                    return KeyEventResult.handled;
+                  }
                   // Typing in the pane means you have seen it.
                   if (event is KeyDownEvent) session.acknowledge();
                   return KeyEventResult.ignored;

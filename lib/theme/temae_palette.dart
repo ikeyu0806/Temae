@@ -22,7 +22,21 @@ class TemaePalette {
     required this.warningBg,
     required this.selection,
     required this.ansi,
+    required this.paper,
+    required this.fiber,
+    required this.ink,
+    required this.seat,
   });
+
+  /// 和紙: the window behind everything, with faint fibers.
+  final Color paper;
+  final Color fiber;
+
+  /// 墨: brush marks, the brand, the selected workspace's rule.
+  final Color ink;
+
+  /// The selected workspace (席) in the sidebar.
+  final Color seat;
 
   final Brightness brightness;
   final Color background;
@@ -84,9 +98,13 @@ class TemaePalette {
 
   static const TemaePalette day = TemaePalette(
     brightness: Brightness.light,
+    paper: Color(0xFFEBE5D8),
+    fiber: Color(0xFF8C7B60),
+    ink: Color(0xFF2E2B26),
+    seat: Color(0xFFF8F5EE),
     background: Color(0xFFE7E6E4),
-    surface: Color(0xFFFBFAF8),
-    border: Color(0xFFD2D0CB),
+    surface: Color(0xFFFAF7F0),
+    border: Color(0xFFD9D0C0),
     text: Color(0xFF232A22),
     textSecondary: Color(0xFF524F49),
     textMuted: Color(0xFF85827B),
@@ -121,6 +139,10 @@ class TemaePalette {
 
   static const TemaePalette night = TemaePalette(
     brightness: Brightness.dark,
+    paper: Color(0xFF191C18),
+    fiber: Color(0xFFB8AE97),
+    ink: Color(0xFFE6E1D3),
+    seat: Color(0xFF2A2F28),
     background: Color(0xFF1E221D),
     surface: Color(0xFF262B25),
     border: Color(0xFF3A4138),

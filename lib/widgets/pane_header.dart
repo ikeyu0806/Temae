@@ -30,38 +30,59 @@ class PaneHeader extends StatelessWidget {
       builder: (context, _) {
         final cwd = pane.shell.cwd;
         return Container(
-          height: 34,
-          padding: const EdgeInsets.symmetric(horizontal: 14),
+          height: 40,
+          padding: const EdgeInsets.symmetric(horizontal: 18),
           decoration: BoxDecoration(
             color: pal.surface,
             border: Border(bottom: BorderSide(color: pal.border)),
           ),
           child: Row(
             children: [
-              if (cwd != null)
-                Tooltip(
-                  message: cwd,
-                  child: Text(
-                    _folderLabel(cwd),
-                    style: TextStyle(
-                      fontSize: 12.5,
-                      fontWeight: FontWeight.w500,
-                      color: pal.text,
+              // Folder, branch and languages: clipped, never overflowing,
+              // when the window is narrow.
+              Expanded(
+                child: ClipRect(
+                  child: UnconstrainedBox(
+                    alignment: Alignment.centerLeft,
+                    constrainedAxis: Axis.vertical,
+                    clipBehavior: Clip.hardEdge,
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        if (cwd != null)
+                          Tooltip(
+                            message: cwd,
+                            child: Text(
+                              _folderLabel(cwd),
+                              style: minchoStyle(
+                                pal.ink,
+                                fontSize: 14,
+                                weight: FontWeight.w600,
+                                letterSpacing: 0.5,
+                              ),
+                            ),
+                          ),
+                        if (pane.git != null) ...[
+                          const SizedBox(width: 14),
+                          _GitChip(info: pane.git!, pal: pal),
+                        ],
+                        for (final lang in pane.langs) ...[
+                          const SizedBox(width: 12),
+                          _LangChip(info: lang, pal: pal),
+                        ],
+                      ],
                     ),
                   ),
                 ),
-              if (pane.git != null) ...[
-                const SizedBox(width: 14),
-                _GitChip(info: pane.git!, pal: pal),
-              ],
-              for (final lang in pane.langs) ...[
-                const SizedBox(width: 12),
-                _LangChip(info: lang, pal: pal),
-              ],
-              const Spacer(),
+              ),
+              const SizedBox(width: 10),
               AttentionBadge(attention: attention),
               const SizedBox(width: 10),
-              if (pane.gcp != null) _GcpChip(info: pane.gcp!, pal: pal),
+              if (pane.gcp != null)
+                ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 260),
+                  child: _GcpChip(info: pane.gcp!, pal: pal),
+                ),
             ],
           ),
         );
@@ -199,9 +220,12 @@ class _GcpChip extends StatelessWidget {
               color: fg,
             ),
             const SizedBox(width: 5),
-            Text(
-              info.project ?? '（プロジェクト未設定）',
-              style: monoStyle(fg, fontSize: 11.5),
+            Flexible(
+              child: Text(
+                info.project ?? '（プロジェクト未設定）',
+                overflow: TextOverflow.ellipsis,
+                style: monoStyle(fg, fontSize: 11.5),
+              ),
             ),
             if (info.account != null) ...[
               const SizedBox(width: 6),
