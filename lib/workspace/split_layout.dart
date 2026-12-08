@@ -8,9 +8,8 @@ enum SplitDirection {
   down;
 
   /// Left and right cut the space side by side; up and down stack it.
-  SplitAxis get axis => this == left || this == right
-      ? SplitAxis.horizontal
-      : SplitAxis.vertical;
+  SplitAxis get axis =>
+      this == left || this == right ? SplitAxis.horizontal : SplitAxis.vertical;
 
   /// Whether this direction points toward the end of its axis.
   bool get forward => this == right || this == down;
@@ -132,8 +131,7 @@ class SplitLayout {
     final node = from ?? _root;
     return switch (node) {
       SplitLeaf() => node.paneId == paneId ? node : null,
-      SplitBranch() =>
-        _leaf(paneId, node.first) ?? _leaf(paneId, node.second),
+      SplitBranch() => _leaf(paneId, node.first) ?? _leaf(paneId, node.second),
     };
   }
 
@@ -328,9 +326,7 @@ class SplitLayout {
         axis,
         first,
         second,
-        ratio: ratio is num
-            ? ratio.toDouble().clamp(minRatio, maxRatio)
-            : 0.5,
+        ratio: ratio is num ? ratio.toDouble().clamp(minRatio, maxRatio) : 0.5,
       );
     }
 

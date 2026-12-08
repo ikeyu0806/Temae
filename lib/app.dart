@@ -7,9 +7,13 @@ import 'settings/temae_settings.dart';
 import 'shell/shell_integration.dart';
 import 'theme/temae_palette.dart';
 import 'theme/temae_theme.dart';
+import 'widgets/command_palette.dart';
 import 'widgets/sidebar.dart';
+import 'widgets/split_view.dart';
 import 'widgets/terminal_pane.dart';
 import 'widgets/washi.dart';
+import 'window_control.dart';
+import 'workspace/layout_store.dart';
 import 'workspace/workspaces.dart';
 
 class TemaeApp extends StatelessWidget {
@@ -20,6 +24,7 @@ class TemaeApp extends StatelessWidget {
     required this.claudeSetup,
     required this.settings,
     this.initialFolder,
+    this.layoutStore,
   });
 
   final ShellIntegration integration;
@@ -27,6 +32,10 @@ class TemaeApp extends StatelessWidget {
   final ClaudeSetup claudeSetup;
   final TemaeSettings settings;
   final String? initialFolder;
+
+  /// Where the tabs and splits are saved; null to neither restore nor save
+  /// (a window opened on a folder, or with ⌘N).
+  final LayoutStore? layoutStore;
 
   @override
   Widget build(BuildContext context) {
@@ -41,6 +50,7 @@ class TemaeApp extends StatelessWidget {
         claudeSetup: claudeSetup,
         settings: settings,
         initialFolder: initialFolder,
+        layoutStore: layoutStore,
       ),
     );
   }
@@ -56,6 +66,7 @@ class TemaeHome extends StatefulWidget {
     required this.claudeSetup,
     required this.settings,
     this.initialFolder,
+    this.layoutStore,
   });
 
   final ShellIntegration integration;
@@ -63,6 +74,7 @@ class TemaeHome extends StatefulWidget {
   final ClaudeSetup claudeSetup;
   final TemaeSettings settings;
   final String? initialFolder;
+  final LayoutStore? layoutStore;
 
   @override
   State<TemaeHome> createState() => _TemaeHomeState();
@@ -73,21 +85,74 @@ class _TemaeHomeState extends State<TemaeHome> {
     integration: widget.integration,
     attention: widget.attention,
   );
-  late final AppShortcuts _shortcuts = AppShortcuts(
-    workspaces: _workspaces,
-    settings: widget.settings,
-    attention: widget.attention,
-  );
+  late final AppShortcuts _shortcuts =
+      AppShortcuts(
+          workspaces: _workspaces,
+          settings: widget.settings,
+          attention: widget.attention,
+          window: WindowControl(),
+        )
+        ..onCommandPalette = _openPalette
+        ..onRename = () => _rename(_workspaces.selectedIndex);
 
   @override
   void initState() {
     super.initState();
-    _workspaces.add(cwd: widget.initialFolder);
-    widget.attention.bridge.onFocusPane(_workspaces.selectId);
+    widget.attention.bridge.onFocusPane(_workspaces.focusPaneId);
+    _open();
+  }
+
+  Future<void> _open() async {
+    final store = widget.layoutStore;
+    if (store != null && widget.initialFolder == null) {
+      final saved = await store.load();
+      if (!mounted) return;
+      if (!_workspaces.restore(saved)) _workspaces.add();
+    } else {
+      _workspaces.add(cwd: widget.initialFolder);
+    }
+    if (store != null) {
+      _workspaces.addListener(() => store.scheduleSave(_workspaces));
+    }
+  }
+
+  Future<void> _rename(int index) async {
+    final items = _workspaces.items;
+    if (index < 0 || index >= items.length) return;
+    final ws = items[index];
+    final name = await showRenameDialog(context, ws.customName ?? ws.name);
+    if (name != null) _workspaces.rename(index, name);
+    final pane = _workspaces.focusedPane;
+    if (pane != null) _workspaces.focusPane(pane);
+  }
+
+  Future<void> _openPalette() async {
+    final items = _workspaces.items;
+    await showCommandPalette(context, [
+      for (final command in TemaeCommand.values)
+        if (command != TemaeCommand.commandPalette)
+          PaletteItem(
+            label: command.label,
+            keys: command.keys,
+            run: () => _shortcuts.run(command),
+          ),
+      for (var i = 0; i < items.length; i++)
+        PaletteItem(
+          group: '席',
+          label: items[i].name,
+          keys: i < 8 ? '⌘${i + 1}' : '',
+          run: () => _workspaces.select(i),
+        ),
+    ]);
   }
 
   @override
   void dispose() {
+    final store = widget.layoutStore;
+    if (store != null) {
+      store.dispose();
+      store.save(_workspaces);
+    }
     _workspaces.dispose();
     super.dispose();
   }
@@ -114,7 +179,11 @@ class _TemaeHomeState extends State<TemaeHome> {
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   if (sidebar)
-                    Sidebar(workspaces: _workspaces, settings: widget.settings),
+                    Sidebar(
+                      workspaces: _workspaces,
+                      settings: widget.settings,
+                      onRename: _rename,
+                    ),
                   Expanded(
                     child: Column(
                       children: [
@@ -136,21 +205,33 @@ class _TemaeHomeState extends State<TemaeHome> {
                             ),
                             child: _Sheet(
                               pal: pal,
-                              child: IndexedStack(
-                                index: _workspaces.selectedIndex,
-                                children: [
-                                  for (final ws in items)
-                                    TerminalPane(
-                                      key: ValueKey(ws.id),
-                                      session: ws.session,
-                                      paneContext: ws.context,
-                                      claudeSetup: widget.claudeSetup,
-                                      focusNode: ws.focusNode,
-                                      fontSize: widget.settings.fontSize,
-                                      onShortcut: _shortcuts.handle,
+                              child: items.isEmpty
+                                  ? const SizedBox.expand()
+                                  : IndexedStack(
+                                      index: _workspaces.selectedIndex,
+                                      children: [
+                                        for (final ws in items)
+                                          SplitView(
+                                            key: ValueKey(ws.id),
+                                            workspace: ws,
+                                            workspaces: _workspaces,
+                                            paneBuilder: (context, pane) =>
+                                                TerminalPane(
+                                                  key: pane.key,
+                                                  pane: pane,
+                                                  claudeSetup:
+                                                      widget.claudeSetup,
+                                                  fontSize:
+                                                      widget.settings.fontSize,
+                                                  onShortcut: _shortcuts.handle,
+                                                  dimmed:
+                                                      ws.length > 1 &&
+                                                      !ws.zoomed &&
+                                                      ws.focusedId != pane.id,
+                                                ),
+                                          ),
+                                      ],
                                     ),
-                                ],
-                              ),
                             ),
                           ),
                         ),

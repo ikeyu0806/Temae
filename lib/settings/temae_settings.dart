@@ -23,18 +23,30 @@ class TemaeSettings extends ChangeNotifier {
 
   static Future<TemaeSettings> load(String path) async {
     final settings = TemaeSettings(path: path);
+    await settings._read();
+    return settings;
+  }
+
+  Future<void> _read() async {
+    final path = this.path;
+    if (path == null) return;
     try {
       final json = jsonDecode(await File(path).readAsString());
       if (json is Map<String, dynamic>) {
         final size = json['fontSize'];
-        if (size is num) settings._fontSize = clampFontSize(size.toDouble());
+        if (size is num) _fontSize = clampFontSize(size.toDouble());
         final sidebar = json['sidebarVisible'];
-        if (sidebar is bool) settings._sidebarVisible = sidebar;
+        if (sidebar is bool) _sidebarVisible = sidebar;
       }
     } on Object {
-      // First launch or unreadable: keep the defaults.
+      // First launch or unreadable: keep what we have.
     }
-    return settings;
+  }
+
+  /// ⌘⇧,: reads the file again, after you edited it (⌘,).
+  Future<void> reload() async {
+    await _read();
+    notifyListeners();
   }
 
   static double clampFontSize(double size) =>
@@ -58,12 +70,13 @@ class TemaeSettings extends ChangeNotifier {
 
   void _changed() {
     notifyListeners();
-    _save();
+    save();
   }
 
-  Future<void> _save() async {
+  /// Writes the settings and returns the file's path, or null in memory.
+  Future<String?> save() async {
     final path = this.path;
-    if (path == null) return;
+    if (path == null) return null;
     try {
       await File(path).parent.create(recursive: true);
       await File(path).writeAsString(
@@ -72,6 +85,7 @@ class TemaeSettings extends ChangeNotifier {
     } on FileSystemException {
       // Not fatal; the setting still applies for this run.
     }
+    return path;
   }
 
   static String defaultPath(String root) => p.join(root, 'settings.json');

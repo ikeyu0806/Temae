@@ -16,15 +16,22 @@ class TerminalSession extends ChangeNotifier {
     required this.id,
     required ShellIntegration integration,
     String? workingDirectory,
+    bool start = true,
   }) : terminal = Terminal(maxLines: 10000) {
-    terminal.onPrivateOSC = shell.handleOsc;
+    terminal.onPrivateOSC = _handleOsc;
     terminal.onBell = shell.handleBell;
     terminal.onTitleChange = (t) {
       title = t;
       notifyListeners();
     };
     shell.addListener(_onShellChanged);
-    _start(integration, workingDirectory);
+    if (start) _start(integration, workingDirectory);
+  }
+
+  /// A session with no shell behind it, for tests.
+  TerminalSession.detached({required this.id, String? cwd})
+    : terminal = Terminal(maxLines: 1000) {
+    if (cwd != null) shell.handleOsc('7', ['file://localhost$cwd']);
   }
 
   final String id;
@@ -35,7 +42,10 @@ class TerminalSession extends ChangeNotifier {
   /// Whether an AI (or any program) in this pane wants you.
   final ValueNotifier<Attention> attention = ValueNotifier(Attention.none);
 
-  late final Pty _pty;
+  Pty? _pty;
+
+  /// Where each prompt began (OSC 133 ; A), for ⌘↑ / ⌘↓.
+  final List<CellAnchor> _prompts = [];
   String title = '';
   int? exitCode;
   int _seenNotices = 0;
@@ -54,6 +64,78 @@ class TerminalSession extends ChangeNotifier {
   }
 
   void setAttention(Attention value) => attention.value = value;
+
+  void _handleOsc(String code, List<String> args) {
+    if (code == '133' && args.isNotEmpty && args.first == 'A') {
+      final buffer = terminal.buffer;
+      final y = buffer.absoluteCursorY;
+      if (y >= 0 && y < buffer.height) {
+        _prompts.add(buffer.createAnchor(0, y));
+        if (_prompts.length > 2000) _prompts.removeAt(0).dispose();
+      }
+    }
+    shell.handleOsc(code, args);
+  }
+
+  /// The buffer lines where prompts start, top to bottom.
+  List<int> get promptLines {
+    _prompts.removeWhere((a) {
+      if (a.attached) return false;
+      a.dispose();
+      return true;
+    });
+    return [for (final a in _prompts) a.y];
+  }
+
+  /// The shell's process id, or null without a shell.
+  int? get pid => _pty?.pid;
+
+  /// The folder the shell is in: what it last reported (OSC 7), or what the
+  /// system says the shell process's working directory is.
+  Future<String?> currentDirectory() async {
+    final reported = shell.cwd;
+    if (reported != null) return reported;
+    final pid = this.pid;
+    if (pid == null || exited) return null;
+    try {
+      final r = await Process.run('/usr/sbin/lsof', [
+        '-a',
+        '-p',
+        '$pid',
+        '-d',
+        'cwd',
+        '-Fn',
+      ]).timeout(const Duration(seconds: 2));
+      return parseLsofCwd(r.stdout as String);
+    } on Object {
+      return null;
+    }
+  }
+
+  /// Reads the `n<path>` line of `lsof -Fn` output.
+  static String? parseLsofCwd(String out) {
+    for (final line in const LineSplitter().convert(out)) {
+      if (line.startsWith('n/')) return line.substring(1);
+    }
+    return null;
+  }
+
+  /// Sends text to the shell as if typed.
+  void send(String text) {
+    if (!exited) _pty?.write(const Utf8Encoder().convert(text));
+  }
+
+  /// ⌘K: drops the scrollback and, at the prompt, asks the shell to redraw
+  /// on a clean screen.
+  void clear() {
+    terminal.buffer.clearScrollback();
+    final running = shell.last?.isRunning ?? false;
+    if (running || !shell.integrated) {
+      terminal.write('\x1b[H\x1b[2J');
+    } else {
+      send('\x0c');
+    }
+  }
 
   /// You answered (typed in this pane): the lantern goes out.
   void acknowledge() {
@@ -88,7 +170,7 @@ class TerminalSession extends ChangeNotifier {
 
   void _start(ShellIntegration integration, String? workingDirectory) {
     final home = Platform.environment['HOME'];
-    _pty = Pty.start(
+    final pty = _pty = Pty.start(
       '/bin/zsh',
       arguments: ['-l'],
       workingDirectory: workingDirectory ?? home,
@@ -97,28 +179,31 @@ class TerminalSession extends ChangeNotifier {
       rows: terminal.viewHeight,
     );
 
-    _pty.output
+    pty.output
         .cast<List<int>>()
         .transform(const Utf8Decoder(allowMalformed: true))
         .listen(terminal.write);
 
-    _pty.exitCode.then((code) {
+    pty.exitCode.then((code) {
       exitCode = code;
       terminal.write('\r\n[zsh が終了しました（$code）]\r\n');
       notifyListeners();
     });
 
     terminal.onOutput = (data) {
-      if (!exited) _pty.write(const Utf8Encoder().convert(data));
+      if (!exited) pty.write(const Utf8Encoder().convert(data));
     };
     terminal.onResize = (w, h, pw, ph) {
-      if (!exited) _pty.resize(h, w);
+      if (!exited) pty.resize(h, w);
     };
   }
 
   @override
   void dispose() {
-    if (!exited) _pty.kill();
+    if (!exited) _pty?.kill();
+    for (final a in _prompts) {
+      a.dispose();
+    }
     shell.removeListener(_onShellChanged);
     shell.dispose();
     controller.dispose();

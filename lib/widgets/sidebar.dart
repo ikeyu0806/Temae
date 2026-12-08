@@ -15,10 +15,18 @@ import 'washi.dart';
 /// The left column: the brand, your workspaces (席) with what each is doing,
 /// and the text size.
 class Sidebar extends StatelessWidget {
-  const Sidebar({super.key, required this.workspaces, required this.settings});
+  const Sidebar({
+    super.key,
+    required this.workspaces,
+    required this.settings,
+    required this.onRename,
+  });
 
   final Workspaces workspaces;
   final TemaeSettings settings;
+
+  /// Double-click a seat (or ⌘⇧R) to name it.
+  final void Function(int index) onRename;
 
   static const double width = 252;
 
@@ -77,12 +85,18 @@ class Sidebar extends StatelessWidget {
                     selected: i == workspaces.selectedIndex,
                     onTap: () => workspaces.select(i),
                     onClose: () => workspaces.close(i),
+                    onRename: () => onRename(i),
+                    shortcut: i < 8
+                        ? '⌘${i + 1}'
+                        : i == items.length - 1
+                        ? '⌘9'
+                        : null,
                   ),
                 );
               },
             ),
           ),
-          _NewSeatButton(pal: pal, onTap: () => workspaces.add()),
+          _NewSeatButton(pal: pal, onTap: workspaces.newTab),
           Divider(height: 1, thickness: 1, color: pal.border),
           _FontSizeControl(settings: settings, pal: pal),
         ],
@@ -128,6 +142,8 @@ class _SeatCard extends StatefulWidget {
     required this.selected,
     required this.onTap,
     required this.onClose,
+    required this.onRename,
+    this.shortcut,
   });
 
   final Workspace workspace;
@@ -135,6 +151,10 @@ class _SeatCard extends StatefulWidget {
   final bool selected;
   final VoidCallback onTap;
   final VoidCallback onClose;
+  final VoidCallback onRename;
+
+  /// ⌘1–⌘8, or ⌘9 on the last tab.
+  final String? shortcut;
 
   @override
   State<_SeatCard> createState() => _SeatCardState();
@@ -147,10 +167,11 @@ class _SeatCardState extends State<_SeatCard> {
   Widget build(BuildContext context) {
     final pal = TemaePalette.of(context);
     final ws = widget.workspace;
-    final shell = ws.session.shell;
+    final pane = ws.attentionPane;
+    final shell = pane.session.shell;
     final home = Platform.environment['HOME'];
     return ValueListenableBuilder<Attention>(
-      valueListenable: ws.session.attention,
+      valueListenable: pane.session.attention,
       builder: (context, attention, _) {
         final waiting = attention.kind == AttentionKind.ask;
         return MouseRegion(
@@ -159,6 +180,7 @@ class _SeatCardState extends State<_SeatCard> {
           cursor: SystemMouseCursors.click,
           child: GestureDetector(
             onTap: widget.onTap,
+            onDoubleTap: widget.onRename,
             child: AnimatedContainer(
               duration: const Duration(milliseconds: 160),
               margin: const EdgeInsets.only(bottom: 6),
@@ -201,7 +223,7 @@ class _SeatCardState extends State<_SeatCard> {
                           children: [
                             Expanded(
                               child: Text(
-                                ws.session.displayName,
+                                ws.name,
                                 overflow: TextOverflow.ellipsis,
                                 style: minchoStyle(
                                   pal.ink,
@@ -212,11 +234,36 @@ class _SeatCardState extends State<_SeatCard> {
                                 ),
                               ),
                             ),
+                            if (ws.length > 1 && !_hover) ...[
+                              Tooltip(
+                                message: '${ws.length} 面に分割',
+                                child: Row(
+                                  children: [
+                                    Icon(
+                                      ws.zoomed
+                                          ? Icons.crop_square
+                                          : Icons.grid_view,
+                                      size: 10.5,
+                                      color: pal.textMuted,
+                                    ),
+                                    const SizedBox(width: 2),
+                                    Text(
+                                      '${ws.length}',
+                                      style: monoStyle(
+                                        pal.textMuted,
+                                        fontSize: 10,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                              const SizedBox(width: 8),
+                            ],
                             if (_hover)
                               _CloseButton(pal: pal, onTap: widget.onClose)
-                            else if (widget.index < 9)
+                            else if (widget.shortcut != null)
                               Text(
-                                '⌘${widget.index + 1}',
+                                widget.shortcut!,
                                 style: TextStyle(
                                   fontSize: 10.5,
                                   color: pal.textMuted,
@@ -226,7 +273,7 @@ class _SeatCardState extends State<_SeatCard> {
                         ),
                         const SizedBox(height: 5),
                         if (attention.kind != AttentionKind.none)
-                          _AttentionLine(attention: attention, ws: ws)
+                          _AttentionLine(attention: attention, pane: pane)
                         else
                           _LastCommandLine(record: shell.last, pal: pal),
                         const SizedBox(height: 5),
@@ -245,10 +292,10 @@ class _SeatCardState extends State<_SeatCard> {
 }
 
 class _AttentionLine extends StatelessWidget {
-  const _AttentionLine({required this.attention, required this.ws});
+  const _AttentionLine({required this.attention, required this.pane});
 
   final Attention attention;
-  final Workspace ws;
+  final Pane pane;
 
   @override
   Widget build(BuildContext context) {
@@ -261,7 +308,7 @@ class _AttentionLine extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        AttentionBadge(attention: ws.session.attention),
+        AttentionBadge(attention: pane.session.attention),
         if (attention.message.isNotEmpty) ...[
           const SizedBox(height: 3),
           Text(
@@ -338,8 +385,8 @@ class _WhereLine extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final git = ws.context.git;
-    final cwd = ws.session.shell.cwd;
+    final git = ws.focused.context.git;
+    final cwd = ws.focused.session.shell.cwd;
     return Row(
       children: [
         if (git != null) ...[
@@ -383,7 +430,7 @@ class _CloseButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Tooltip(
-      message: '席を閉じる（⌘W）',
+      message: '席を閉じる（⌘⌥W）',
       child: InkWell(
         onTap: onTap,
         borderRadius: BorderRadius.circular(4),

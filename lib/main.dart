@@ -10,6 +10,7 @@ import 'attention/claude_setup.dart';
 import 'attention/native_bridge.dart';
 import 'settings/temae_settings.dart';
 import 'shell/shell_integration.dart';
+import 'workspace/layout_store.dart';
 
 Future<void> main(List<String> args) async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -31,13 +32,19 @@ Future<void> main(List<String> args) async {
     TemaeSettings.defaultPath(integration.root),
   );
 
+  final initialFolder = initialFolderFromArgs(args);
   runApp(
     TemaeApp(
       integration: integration,
       attention: attention,
       claudeSetup: claudeSetup,
       settings: settings,
-      initialFolder: initialFolderFromArgs(args),
+      initialFolder: initialFolder,
+      // Only a window opened plainly keeps the tabs for next time; one
+      // opened on a folder (or with ⌘N) is a side window.
+      layoutStore: initialFolder == null
+          ? LayoutStore(LayoutStore.defaultPath(integration.root))
+          : null,
     ),
   );
 }

@@ -47,6 +47,12 @@ class MainFlutterWindow: NSWindow, UNUserNotificationCenterDelegate {
       case "zoom":
         self?.zoom(nil)
         result(nil)
+      case "toggleFullScreen":
+        self?.toggleFullScreen(nil)
+        result(nil)
+      case "close":
+        result(nil)
+        DispatchQueue.main.async { self?.performClose(nil) }
       default:
         result(FlutterMethodNotImplemented)
       }
