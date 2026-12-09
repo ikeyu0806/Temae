@@ -123,10 +123,14 @@ _temae_b64() { builtin print -rn -- "$1" | /usr/bin/base64 | /usr/bin/tr -d '\n'
 
 _temae_precmd() {
   local ret=$?
+  local -i took=0
   if (( _temae_running )); then
     builtin printf '\e]133;D;%s\a' "$ret"
     _temae_running=0
+    _temae_status=$ret
+    (( _temae_started > 0 )) && (( took = EPOCHREALTIME - _temae_started ))
   fi
+  (( _temae_prompt_on )) && _temae_build_prompt $took
   builtin printf '\e]7;file://%s%s\a' "${HOST}" "${PWD// /%20}"
   if [[ "$PATH" != "$_temae_last_path" ]]; then
     _temae_last_path="$PATH"
@@ -137,8 +141,231 @@ _temae_precmd() {
 
 _temae_preexec() {
   _temae_running=1
+  _temae_started=${EPOCHREALTIME:-0}
   builtin printf '\e]7771;cmd;%s\a' "$(_temae_b64 "$1")"
   builtin printf '\e]133;C\a'
+}
+
+# ---- Prompt -------------------------------------------------------------
+# Starship's default look, built in so Temae needs no starship: folder,
+# git branch and status, package version, language versions, gcloud
+# account, how long the command took, and ❯ in green or red. Runs only
+# zsh builtins apart from one `git status`, and language versions are
+# looked up again only when the folder or PATH changes.
+# Put TEMAE_PROMPT=off in your .zshenv or .zshrc to keep your own prompt.
+zmodload -F zsh/datetime p:EPOCHREALTIME 2>/dev/null
+typeset -gi _temae_prompt_on=0 _temae_status=0
+typeset -gF _temae_started=0
+typeset -g _temae_ps1="" _temae_lang_key="" _temae_lang=""
+
+_temae_pct() { REPLY="${1//\%/%%}" }
+
+# The repository root above $PWD, found without starting git.
+_temae_git_root() {
+  local d="$PWD"
+  while :; do
+    if [[ -e "$d/.git" ]]; then REPLY="$d"; return 0; fi
+    [[ "$d" == / || -z "$d" ]] && break
+    d="${d:h}"
+  done
+  REPLY=""
+  return 1
+}
+
+# Like starship: from the repository's own name inside one, ~ for home,
+# and at most the last three folders.
+_temae_dir() {
+  local p
+  if [[ -n "$1" ]]; then
+    p="${1:t}${PWD#"$1"}"
+  elif [[ "$PWD" == "$HOME" || "$PWD" == "$HOME"/* ]]; then
+    p="~${PWD#"$HOME"}"
+  else
+    p="$PWD"
+  fi
+  local -a parts=("${(@s:/:)p}")
+  parts=(${parts:#})
+  (( ${#parts} > 3 )) && p="${(j:/:)parts[-3,-1]}"
+  REPLY="${p:-/}"
+}
+
+_temae_git() {
+  local out line head="" oid="" ab="" x y
+  local -i ahead=0 behind=0 stash=0 staged=0 modified=0 deleted=0 renamed=0 untracked=0 conflicted=0
+  out="$(command git --no-optional-locks status --porcelain=v2 --branch --show-stash 2>/dev/null)" || return 1
+  for line in "${(@f)out}"; do
+    case "$line" in
+      ('# branch.head '*) head="${line#\# branch.head }" ;;
+      ('# branch.oid '*) oid="${line#\# branch.oid }" ;;
+      ('# branch.ab '*)
+        ab="${line#\# branch.ab }"
+        ahead="${${ab%% *}#+}"
+        behind="${${ab##* }#-}" ;;
+      ('# stash '*) stash="${line#\# stash }" ;;
+      ([12]' '*)
+        x="${line[3]}" y="${line[4]}"
+        [[ "$x" == R ]] && (( renamed++ ))
+        [[ "$x" != . && "$x" != R ]] && (( staged++ ))
+        [[ "$y" == [MT] ]] && (( modified++ ))
+        [[ "$x" == D || "$y" == D ]] && (( deleted++ )) ;;
+      ('u '*) (( conflicted++ )) ;;
+      ('? '*) (( untracked++ )) ;;
+    esac
+  done
+  local name st=""
+  if [[ "$head" == "(detached)" ]]; then
+    name="(${oid[1,7]})"
+  else
+    name="$head"
+  fi
+  _temae_pct "$name"
+  REPLY="on %B%F{magenta}"$'\xee\x82\xa0'" $REPLY%f%b "
+  (( conflicted )) && st+="="
+  (( stash )) && st+='$'
+  (( deleted )) && st+="✘"
+  (( renamed )) && st+="»"
+  (( modified )) && st+="!"
+  (( staged )) && st+="+"
+  (( untracked )) && st+="?"
+  if (( ahead && behind )); then st+="⇕"
+  elif (( ahead )); then st+="⇡"
+  elif (( behind )); then st+="⇣"
+  fi
+  [[ -n "$st" ]] && REPLY+="%B%F{red}[${st//\%/%%}]%f%b "
+  return 0
+}
+
+# The project's own version, from the manifest in this folder.
+_temae_package() {
+  local v="" line
+  if [[ -r package.json ]]; then
+    [[ "$(<package.json)" =~ '"version"[[:space:]]*:[[:space:]]*"([^"]+)"' ]] && v="$match[1]"
+  elif [[ -r pubspec.yaml ]]; then
+    for line in "${(@f)$(<pubspec.yaml)}"; do
+      [[ "$line" =~ '^version:[[:space:]]*([^[:space:]#]+)' ]] && { v="$match[1]"; break }
+    done
+  else
+    local f
+    for f in Cargo.toml pyproject.toml; do
+      [[ -r "$f" ]] || continue
+      for line in "${(@f)$(<$f)}"; do
+        [[ "$line" =~ '^version[[:space:]]*=[[:space:]]*"([^"]+)"' ]] && { v="$match[1]"; break }
+      done
+      break
+    done
+  fi
+  [[ -z "$v" ]] && return 1
+  [[ "$v" == v* ]] || v="v$v"
+  _temae_pct "$v"
+  REPLY="is %B%F{208}📦 $REPLY%f%b "
+}
+
+# Language versions for the files in this folder. Slow to ask, so cached
+# until the folder or PATH changes.
+_temae_langs() {
+  local key="$PWD|$PATH"
+  [[ "$key" == "$_temae_lang_key" ]] && { REPLY="$_temae_lang"; return }
+  local out="" v
+  _temae_lang_add() {
+    [[ -z "$3" ]] && return
+    _temae_pct "$3"
+    out+="via %B%F{$1}$2$REPLY%f%b "
+  }
+  if [[ -e package.json || -e .nvmrc || -e .node-version ]] && (( $+commands[node] )); then
+    _temae_lang_add green "⬢ " "$(command node --version 2>/dev/null)"
+  fi
+  if [[ -e pubspec.yaml || -d .dart_tool ]] && (( $+commands[dart] )); then
+    v="$(command dart --version 2>&1)"
+    [[ "$v" =~ 'version: ([0-9][^ ]*)' ]] && _temae_lang_add blue "🎯 " "v$match[1]"
+  fi
+  if [[ -e pyproject.toml || -e requirements.txt || -e setup.py || -e Pipfile || -e .python-version ]] && (( $+commands[python3] )); then
+    v="$(command python3 --version 2>&1)"
+    _temae_lang_add yellow "🐍 " "v${v#Python }"
+  fi
+  if [[ -e go.mod ]] && (( $+commands[go] )); then
+    v="$(command go version 2>/dev/null)"
+    [[ "$v" =~ 'go([0-9][^ ]*)' ]] && _temae_lang_add cyan "🐹 " "v$match[1]"
+  fi
+  if [[ -e Gemfile || -e .ruby-version ]] && (( $+commands[ruby] )); then
+    v="$(command ruby --version 2>/dev/null)"
+    [[ "$v" =~ '^ruby ([0-9][^ p]*)' ]] && _temae_lang_add red "💎 " "v$match[1]"
+  fi
+  if [[ -e Cargo.toml ]] && (( $+commands[rustc] )); then
+    v="$(command rustc --version 2>/dev/null)"
+    [[ "$v" =~ '^rustc ([0-9][^ ]*)' ]] && _temae_lang_add red "🦀 " "v$match[1]"
+  fi
+  unfunction _temae_lang_add
+  _temae_lang_key="$key" _temae_lang="$out"
+  REPLY="$out"
+}
+
+# The active gcloud account, read from gcloud's own files.
+_temae_gcloud() {
+  local dir="${CLOUDSDK_CONFIG:-$HOME/.config/gcloud}" name="${CLOUDSDK_ACTIVE_CONFIG_NAME-}"
+  if [[ -z "$name" ]]; then
+    [[ -r "$dir/active_config" ]] || return 1
+    name="$(<$dir/active_config)"
+  fi
+  local file="$dir/configurations/config_$name"
+  [[ -r "$file" ]] || return 1
+  local line section="" account="${CLOUDSDK_CORE_ACCOUNT-}" region=""
+  for line in "${(@f)$(<$file)}"; do
+    if [[ "$line" =~ '^\[(.+)\]' ]]; then section="$match[1]"; continue; fi
+    [[ "$line" =~ '^([a-z_]+)[[:space:]]*=[[:space:]]*(.*)$' ]] || continue
+    case "$section.$match[1]" in
+      (core.account) [[ -z "$account" ]] && account="$match[2]" ;;
+      (compute.region) region="$match[2]" ;;
+    esac
+  done
+  [[ -z "$account" ]] && return 1
+  _temae_pct "$account${region:+($region)}"
+  REPLY="on %B%F{blue}☁️  $REPLY%f%b "
+}
+
+_temae_took() {
+  local -i s=$1 d h m
+  (( d = s / 86400, h = s % 86400 / 3600, m = s % 3600 / 60, s %= 60 ))
+  REPLY=""
+  (( d )) && REPLY+="${d}d"
+  (( d || h )) && REPLY+="${h}h"
+  (( d || h || m )) && REPLY+="${m}m"
+  REPLY+="${s}s"
+}
+
+_temae_prompt_set() {
+  setopt prompt_subst prompt_percent
+  PROMPT='${_temae_ps1}'
+  RPROMPT=''
+  PROMPT2='%F{8}∙%f '
+}
+
+_temae_build_prompt() {
+  local ps=$'\n' root=""
+  if [[ -n "${SSH_CONNECTION-}" ]]; then
+    ps+="%B%F{yellow}%n%f%b in %B%F{green}%m%f%b "
+  fi
+  _temae_git_root && root="$REPLY"
+  _temae_dir "$root"; _temae_pct "$REPLY"
+  ps+="%B%F{cyan}$REPLY%f%b "
+  [[ -n "$root" ]] && _temae_git && ps+="$REPLY"
+  _temae_package && ps+="$REPLY"
+  _temae_langs; ps+="$REPLY"
+  if [[ -n "${VIRTUAL_ENV-}" ]]; then
+    _temae_pct "${VIRTUAL_ENV:t}"
+    ps+="%F{yellow}($REPLY)%f "
+  fi
+  _temae_gcloud && ps+="$REPLY"
+  if (( $1 >= 2 )); then
+    _temae_took $1
+    ps+="took %B%F{yellow}$REPLY%f%b"
+  fi
+  ps+=$'\n'"%(1j.%B%F{blue}✦%f%b .)"
+  if (( _temae_status )); then
+    ps+="%B%F{red}❯%f%b "
+  else
+    ps+="%B%F{green}❯%f%b "
+  fi
+  _temae_ps1="$ps"
 }
 
 # Install on the first prompt, after the user's .zshrc has run, and put
@@ -149,7 +376,18 @@ _temae_install() {
   [[ -n "${TEMAE_BIN_DIR-}" && ${path[(Ie)$TEMAE_BIN_DIR]} -eq 0 ]] && path+=("$TEMAE_BIN_DIR")
   precmd_functions=(_temae_precmd ${precmd_functions:#_temae_precmd})
   add-zsh-hook preexec _temae_preexec
+  if [[ "${TEMAE_PROMPT-on}" != off ]]; then
+    # Starship's hooks would rewrite the prompt on every line; drop them,
+    # and set the prompt again after any other precmd hook has run.
+    local f
+    for f in ${(M)precmd_functions:#*starship*}; do functions[$f]=':'; done
+    precmd_functions=(${precmd_functions:#*starship*})
+    preexec_functions=(${preexec_functions:#*starship*})
+    precmd_functions+=(_temae_prompt_set)
+    _temae_prompt_on=1
+  fi
   _temae_precmd
+  (( _temae_prompt_on )) && _temae_prompt_set
 }
 
 autoload -Uz add-zsh-hook

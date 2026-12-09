@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../shell/shell_state.dart';
 import '../theme/temae_palette.dart';
 import '../theme/temae_theme.dart';
+import 'kettle_steam.dart';
 
 /// The line below each terminal: how the last command (一手) ended.
 class CommandFooter extends StatelessWidget {
@@ -70,7 +71,10 @@ class _LastCommand extends StatelessWidget {
         : pal.failure;
     return Row(
       children: [
-        StatusMark(running: running, ok: ok, color: color),
+        if (running)
+          RunningMark(startedAt: record.startedAt)
+        else
+          StatusMark(running: running, ok: ok, color: color),
         const SizedBox(width: 8),
         Flexible(
           child: Text(
@@ -83,9 +87,7 @@ class _LastCommand extends StatelessWidget {
           ),
         ),
         const SizedBox(width: 10),
-        if (running)
-          Text('実行中', style: TextStyle(fontSize: 11, color: pal.textMuted))
-        else ...[
+        if (!running) ...[
           if (!ok)
             Text(
               record.exitCode == null ? '失敗' : 'exit ${record.exitCode}',
