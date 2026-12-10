@@ -138,7 +138,7 @@ class _TemaeHomeState extends State<TemaeHome> {
           ),
       for (var i = 0; i < items.length; i++)
         PaletteItem(
-          group: '席',
+          group: 'タブ',
           label: items[i].name,
           keys: i < 8 ? '⌘${i + 1}' : '',
           run: () => _workspaces.select(i),

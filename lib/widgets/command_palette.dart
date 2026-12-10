@@ -163,7 +163,7 @@ class _PaletteState extends State<_Palette> {
                       _index = 0;
                     }),
                     decoration: InputDecoration.collapsed(
-                      hintText: 'コマンドや席の名前',
+                      hintText: 'コマンドやタブの名前',
                       hintStyle: TextStyle(fontSize: 13, color: pal.textMuted),
                     ),
                   ),
@@ -270,7 +270,7 @@ Future<String?> showRenameDialog(BuildContext context, String current) {
         borderRadius: BorderRadius.circular(10),
         side: BorderSide(color: pal.border),
       ),
-      title: Text('席の名前', style: minchoStyle(pal.ink, fontSize: 16)),
+      title: Text('タブの名前', style: minchoStyle(pal.ink, fontSize: 16)),
       content: SizedBox(
         width: 320,
         child: TextField(
@@ -288,11 +288,11 @@ Future<String?> showRenameDialog(BuildContext context, String current) {
       actions: [
         TextButton(
           onPressed: () => Navigator.of(context).pop(),
-          child: Text('やめる', style: TextStyle(color: pal.textSecondary)),
+          child: Text('キャンセル', style: TextStyle(color: pal.textSecondary)),
         ),
         TextButton(
           onPressed: () => Navigator.of(context).pop(text.text),
-          child: Text('決める', style: TextStyle(color: pal.accentText)),
+          child: Text('変更', style: TextStyle(color: pal.accentText)),
         ),
       ],
     ),

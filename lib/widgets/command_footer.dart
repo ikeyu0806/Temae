@@ -31,7 +31,7 @@ class CommandFooter extends StatelessWidget {
             children: [
               if (last == null)
                 Text(
-                  shell.integrated ? 'お手前をどうぞ' : 'シェルを準備しています…',
+                  shell.integrated ? 'コマンドを入力できます' : 'シェルを準備しています…',
                   style: TextStyle(fontSize: 11.5, color: pal.textMuted),
                 )
               else
@@ -41,7 +41,7 @@ class CommandFooter extends StatelessWidget {
               if (shell.history.isNotEmpty) ...[
                 const SizedBox(width: 12),
                 Text(
-                  '${shell.history.length}手'
+                  '${shell.history.length} コマンド'
                   '${shell.failureCount > 0 ? ' · 失敗 ${shell.failureCount}' : ''}',
                   style: TextStyle(fontSize: 11, color: pal.textMuted),
                 ),

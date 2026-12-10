@@ -46,31 +46,19 @@ class Sidebar extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.end,
                 children: [
                   Text(
-                    '点前',
+                    'Temae',
                     style: minchoStyle(
                       pal.ink,
                       fontSize: 22,
                       weight: FontWeight.w600,
-                      letterSpacing: 6,
-                    ),
-                  ),
-                  const SizedBox(width: 4),
-                  Padding(
-                    padding: const EdgeInsets.only(bottom: 4),
-                    child: Text(
-                      'temae',
-                      style: minchoStyle(
-                        pal.textMuted,
-                        fontSize: 10.5,
-                        letterSpacing: 2.5,
-                      ),
+                      letterSpacing: 1,
                     ),
                   ),
                 ],
               ),
             ),
           ),
-          _SectionLabel(pal: pal, label: '席', hint: '⌘T で増やす'),
+          _SectionLabel(pal: pal, label: 'タブ', hint: '⌘T で追加'),
           Expanded(
             child: ListenableBuilder(
               listenable: workspaces,
@@ -236,7 +224,7 @@ class _SeatCardState extends State<_SeatCard> {
                             ),
                             if (ws.length > 1 && !_hover) ...[
                               Tooltip(
-                                message: '${ws.length} 面に分割',
+                                message: '${ws.length} ペインに分割',
                                 child: Row(
                                   children: [
                                     Icon(
@@ -334,7 +322,7 @@ class _LastCommandLine extends StatelessWidget {
     final r = record;
     if (r == null) {
       return Text(
-        'まだ一手も打っていません',
+        'コマンド未実行',
         style: TextStyle(fontSize: 11, color: pal.textMuted),
       );
     }
@@ -430,7 +418,7 @@ class _CloseButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Tooltip(
-      message: '席を閉じる（⌘⌥W）',
+      message: 'タブを閉じる（⌘⌥W）',
       child: InkWell(
         onTap: onTap,
         borderRadius: BorderRadius.circular(4),
@@ -468,7 +456,7 @@ class _NewSeatButton extends StatelessWidget {
               Icon(Icons.add, size: 14, color: pal.textSecondary),
               const SizedBox(width: 6),
               Text(
-                '新しい席',
+                'タブを追加',
                 style: minchoStyle(pal.textSecondary, fontSize: 12.5),
               ),
             ],

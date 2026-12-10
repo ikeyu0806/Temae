@@ -34,7 +34,7 @@ class ClaudeBanner extends StatelessWidget {
               Expanded(
                 child: Text(
                   error ??
-                      'Claude Code と連携すると、確認待ちになったときに行灯でお知らせします。'
+                      'Claude Code と連携すると、確認待ちになったときにアイコンでお知らせします。'
                           '~/.claude/settings.json にフックを追加します（元のファイルは控えを残します）。',
                   style: TextStyle(fontSize: 11.5, color: pal.accentText),
                 ),
