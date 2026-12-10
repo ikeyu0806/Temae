@@ -109,6 +109,13 @@ class IndexAwareCircularBuffer<T extends IndexedItem> {
   /// index is out of bounds.
   operator []=(int index, T value) {
     RangeError.checkValueInInterval(index, 0, length - 1, 'index');
+    // Temae: when lines are shifted one by one, the item at [index] may
+    // already live at another index. Upstream detached it there too, and text
+    // on such a line could no longer be selected.
+    final old = _getChild(index);
+    if (old != null && old.attached && old.index != index) {
+      _array[_getCyclicIndex(index)] = null;
+    }
     _adoptChild(index, value);
   }
 
@@ -220,11 +227,15 @@ class IndexAwareCircularBuffer<T extends IndexedItem> {
   /// Removes [count] elements starting at [index], shifting all elements after
   /// [index] to the left.
   ///
-  /// This method is cheap since it does not actually modify the list, but
-  /// instead just adjusts the start index and length.
+  /// Temae: upstream neither detached the trimmed elements nor moved
+  /// [_absoluteStartIndex], so every element left had a wrong index.
   void trimStart(int count) {
     if (count > _length) count = _length;
+    for (var i = 0; i < count; i++) {
+      _dropChild(i);
+    }
     _startIndex += count;
+    _absoluteStartIndex += count;
     _startIndex %= _array.length;
     _length -= count;
   }
@@ -234,14 +245,13 @@ class IndexAwareCircularBuffer<T extends IndexedItem> {
     for (var i = 0; i < _length; i++) {
       _dropChild(i);
     }
+    // Temae: upstream reset this after adopting, which read the new elements
+    // from the wrong slots once the start had moved.
+    _startIndex = 0;
 
     var copyStart = 0;
     if (replacement.length > maxLength) {
       copyStart = replacement.length - maxLength;
-    }
-
-    for (var i = 0; i < copyStart; i++) {
-      _dropChild(i);
     }
 
     final copyLength = replacement.length - copyStart;
@@ -249,7 +259,6 @@ class IndexAwareCircularBuffer<T extends IndexedItem> {
       _adoptChild(i, replacement[copyStart + i]);
     }
 
-    _startIndex = 0;
     _length = copyLength;
   }
 

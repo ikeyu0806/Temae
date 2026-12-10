@@ -455,6 +455,7 @@ class AppShortcuts {
     final sel = pane?.session.controller.selection;
     if (pane == null || sel == null) return;
     final text = pane.session.terminal.buffer.getText(sel);
+    if (text.isEmpty) return;
     await Clipboard.setData(ClipboardData(text: text));
   }
 

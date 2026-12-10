@@ -43,6 +43,9 @@ class TerminalActions extends StatelessWidget {
 
             final text = terminal.buffer.getText(selection);
 
+            // Temae: copying blank cells must not empty the clipboard.
+            if (text.isEmpty) return null;
+
             await Clipboard.setData(ClipboardData(text: text));
 
             return null;

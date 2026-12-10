@@ -332,10 +332,18 @@ class BufferLine with IndexedItem {
     }
 
     final builder = StringBuffer();
+    // Temae: cells nothing was written to (the cursor jumped over them) read
+    // as spaces when text follows; upstream ran the words together.
+    var blanks = 0;
     for (var i = from; i < to; i++) {
       final codePoint = getCodePoint(i);
       final width = getWidth(i);
-      if (codePoint != 0 && i + width <= to) {
+      if (codePoint == 0) {
+        // Not the second half of a wide character.
+        if (i == 0 || getWidth(i - 1) != 2) blanks++;
+      } else if (i + width <= to) {
+        builder.write(' ' * blanks);
+        blanks = 0;
         builder.writeCharCode(codePoint);
       }
     }

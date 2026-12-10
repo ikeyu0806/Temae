@@ -348,12 +348,18 @@ class TerminalViewState extends State<TerminalView> {
   void _onTapDown(_) {
     if (_controller.selection != null) {
       _controller.clearSelection();
+    }
+    takeFocus();
+  }
+
+  /// Gives this terminal the keyboard. (Temae: upstream did not when the click
+  /// cleared a selection, nor on a drag too quick to count as a press, so ⌘C
+  /// went to whatever had the focus before.)
+  void takeFocus() {
+    if (!widget.hardwareKeyboardOnly) {
+      _customTextEditKey.currentState?.requestKeyboard();
     } else {
-      if (!widget.hardwareKeyboardOnly) {
-        _customTextEditKey.currentState?.requestKeyboard();
-      } else {
-        _focusNode.requestFocus();
-      }
+      _focusNode.requestFocus();
     }
   }
 

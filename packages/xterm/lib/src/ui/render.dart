@@ -297,15 +297,31 @@ class RenderTerminal extends RenderBox with RelayoutWhenSystemFontsChangeMixin {
         _terminal.buffer.createAnchorFromOffset(fromPosition),
       );
     } else {
-      var toPosition = getCellOffset(to);
-      if (toPosition.x >= fromPosition.x) {
-        toPosition = CellOffset(toPosition.x + 1, toPosition.y);
-      }
+      // Temae: both ends are included whichever way you drag, and a wide
+      // character is taken whole.
+      final toPosition = getCellOffset(to);
+      final backward = toPosition.isBefore(fromPosition);
+      final first = _cellStart(backward ? toPosition : fromPosition);
+      final last = _cellEnd(backward ? fromPosition : toPosition);
       _controller.setSelection(
-        _terminal.buffer.createAnchorFromOffset(fromPosition),
-        _terminal.buffer.createAnchorFromOffset(toPosition),
+        _terminal.buffer.createAnchorFromOffset(first),
+        _terminal.buffer.createAnchorFromOffset(last),
       );
     }
+  }
+
+  /// The first column of the character at [cell].
+  CellOffset _cellStart(CellOffset cell) {
+    final line = _terminal.buffer.lines[cell.y];
+    final secondHalf = cell.x > 0 && line.getWidth(cell.x - 1) == 2;
+    return secondHalf ? CellOffset(cell.x - 1, cell.y) : cell;
+  }
+
+  /// The column after the character at [cell].
+  CellOffset _cellEnd(CellOffset cell) {
+    final line = _terminal.buffer.lines[cell.y];
+    final wide = line.getWidth(cell.x) == 2;
+    return CellOffset(cell.x + (wide ? 2 : 1), cell.y);
   }
 
   /// Send a mouse event at [offset] with [button] being currently in [buttonState].
@@ -427,11 +443,42 @@ class RenderTerminal extends RenderBox with RelayoutWhenSystemFontsChangeMixin {
     final effectFirstLine = firstLine.clamp(0, lines.length - 1);
     final effectLastLine = lastLine.clamp(0, lines.length - 1);
 
+    // Temae: the selection and search highlights go between the cells'
+    // backgrounds and their letters; upstream painted them over the letters.
+    Offset lineOffset(int i) =>
+        offset.translate(0, (i * charHeight + _lineOffset).truncateToDouble());
+
     for (var i = effectFirstLine; i <= effectLastLine; i++) {
-      _painter.paintLine(
+      _painter.paintLineBackground(canvas, lineOffset(i), lines[i]);
+    }
+
+    _paintHighlights(
+      canvas,
+      _controller.highlights,
+      effectFirstLine,
+      effectLastLine,
+    );
+
+    final selection = _controller.selection;
+    final selected = <int, BufferSegment>{};
+    if (selection != null) {
+      _paintSelection(
         canvas,
-        offset.translate(0, (i * charHeight + _lineOffset).truncateToDouble()),
+        selection,
+        effectFirstLine,
+        effectLastLine,
+        selected,
+      );
+    }
+
+    for (var i = effectFirstLine; i <= effectLastLine; i++) {
+      final segment = selected[i];
+      _painter.paintLineForeground(
+        canvas,
+        lineOffset(i),
         lines[i],
+        selectedFrom: segment == null ? 0 : segment.start ?? 0,
+        selectedTo: segment == null ? 0 : segment.end ?? lines[i].length,
       );
     }
 
@@ -449,22 +496,6 @@ class RenderTerminal extends RenderBox with RelayoutWhenSystemFontsChangeMixin {
           hasFocus: _focusNode.hasFocus,
         );
       }
-    }
-
-    _paintHighlights(
-      canvas,
-      _controller.highlights,
-      effectFirstLine,
-      effectLastLine,
-    );
-
-    if (_controller.selection != null) {
-      _paintSelection(
-        canvas,
-        _controller.selection!,
-        effectFirstLine,
-        effectLastLine,
-      );
     }
   }
 
@@ -499,11 +530,13 @@ class RenderTerminal extends RenderBox with RelayoutWhenSystemFontsChangeMixin {
     canvas.drawParagraph(paragraph, Offset(0, offset.dy));
   }
 
+  /// Paints [selection], and notes the segments it painted in [painted].
   void _paintSelection(
     Canvas canvas,
     BufferRange selection,
     int firstLine,
     int lastLine,
+    Map<int, BufferSegment> painted,
   ) {
     for (final segment in selection.toSegments()) {
       if (segment.line >= _terminal.buffer.lines.length) {
@@ -518,6 +551,7 @@ class RenderTerminal extends RenderBox with RelayoutWhenSystemFontsChangeMixin {
         break;
       }
 
+      painted[segment.line] = segment;
       _paintSegment(canvas, segment, _painter.theme.selection);
     }
   }

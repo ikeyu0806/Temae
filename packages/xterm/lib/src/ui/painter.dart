@@ -140,12 +140,43 @@ class TerminalPainter {
     );
   }
 
-  /// Paints [line] to [canvas] at [offset]. The x offset of [offset] is usually
-  /// 0, and the y offset is the top of the line.
-  void paintLine(
+  /// Paints the cell backgrounds of [line] to [canvas] at [offset]. The x
+  /// offset of [offset] is usually 0, and the y offset is the top of the line.
+  void paintLineBackground(Canvas canvas, Offset offset, BufferLine line) {
+    _forEachCell(line, offset, (_, cellOffset, cellData) {
+      paintCellBackground(canvas, cellOffset, cellData);
+    });
+  }
+
+  /// Paints the letters of [line], over what [paintLineBackground] and the
+  /// selection painted. Cells from [selectedFrom] to [selectedTo] sit on the
+  /// selection's color, so letters meant for a background of their own
+  /// (reversed, or with a background color) take the normal text color there.
+  void paintLineForeground(
     Canvas canvas,
     Offset offset,
+    BufferLine line, {
+    int selectedFrom = 0,
+    int selectedTo = 0,
+  }) {
+    _forEachCell(line, offset, (i, cellOffset, cellData) {
+      if (i >= selectedFrom && i < selectedTo) {
+        final background = cellData.background & CellColor.typeMask;
+        if (cellData.flags & CellFlags.inverse != 0 ||
+            background != CellColor.normal) {
+          cellData.flags &= ~CellFlags.inverse;
+          cellData.foreground = CellColor.normal;
+        }
+      }
+      paintCellForeground(canvas, cellOffset, cellData);
+    });
+  }
+
+  @pragma('vm:prefer-inline')
+  void _forEachCell(
     BufferLine line,
+    Offset offset,
+    void Function(int index, Offset cellOffset, CellData cellData) visit,
   ) {
     final cellData = CellData.empty();
     final cellWidth = _cellSize.width;
@@ -156,18 +187,12 @@ class TerminalPainter {
       final charWidth = cellData.content >> CellContent.widthShift;
       final cellOffset = offset.translate(i * cellWidth, 0);
 
-      paintCell(canvas, cellOffset, cellData);
+      visit(i, cellOffset, cellData);
 
       if (charWidth == 2) {
         i++;
       }
     }
-  }
-
-  @pragma('vm:prefer-inline')
-  void paintCell(Canvas canvas, Offset offset, CellData cellData) {
-    paintCellBackground(canvas, offset, cellData);
-    paintCellForeground(canvas, offset, cellData);
   }
 
   /// Paints the character in the cell represented by [cellData] to [canvas] at
