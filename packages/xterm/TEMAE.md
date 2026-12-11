@@ -24,7 +24,7 @@ The bar and underline cursors were drawn at y = 0 of the view
 (`lib/src/ui/painter.dart`), so a stray line showed on the first row while
 the real cursor row was empty. They now draw at the cursor's row.
 
-Selecting and copying (`test/selection_test.dart` in Temae covers these):
+Selecting and copying (`test/features/terminal/selection_test.dart` in Temae covers these):
 
 - The selection and search highlights were painted over the letters. They now
   go between the cells' backgrounds and the letters (`lib/src/ui/render.dart`,

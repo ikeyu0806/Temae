@@ -2,15 +2,15 @@ import 'dart:io';
 
 import 'package:material_ui/material_ui.dart';
 
-import 'app.dart';
-import 'attention/attention_center.dart';
-import 'attention/attention_server.dart';
-import 'attention/claude_hooks.dart';
-import 'attention/claude_setup.dart';
-import 'attention/native_bridge.dart';
-import 'settings/temae_settings.dart';
-import 'shell/shell_integration.dart';
-import 'workspace/layout_store.dart';
+import 'app/app.dart';
+import 'app/settings/temae_settings.dart';
+import 'app/workspaces/layout_store.dart';
+import 'features/attention/attention_center.dart';
+import 'features/attention/attention_server.dart';
+import 'features/attention/claude_hooks.dart';
+import 'features/attention/claude_setup.dart';
+import 'features/attention/native_bridge.dart';
+import 'features/terminal/shell_integration.dart';
 
 Future<void> main(List<String> args) async {
   WidgetsFlutterBinding.ensureInitialized();
