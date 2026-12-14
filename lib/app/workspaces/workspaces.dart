@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:material_ui/material_ui.dart';
@@ -112,7 +113,18 @@ class Workspaces extends ChangeNotifier {
     session.shell.addListener(notifyListeners);
     pane.context.addListener(notifyListeners);
     pane.focusNode.addListener(() => _onPaneFocus(pane));
+    session.addListener(() => _onSessionChanged(pane));
     return pane;
+  }
+
+  /// A shell you ended with `exit` or ⌃D takes its pane with it, as in
+  /// Ghostty. One that failed stays open, so you can read why.
+  void _onSessionChanged(Pane pane) {
+    if (_disposed || pane.session.exitCode != 0) return;
+    // Not while the session is still notifying.
+    scheduleMicrotask(() {
+      if (!_disposed && _tabOf(pane.id) != null) closePane(pane);
+    });
   }
 
   void _onPaneFocus(Pane pane) {

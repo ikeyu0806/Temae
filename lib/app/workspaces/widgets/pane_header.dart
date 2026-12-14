@@ -17,10 +17,18 @@ import '../../../shared/theme/temae_theme.dart';
 /// The line above each terminal: folder, branch, languages, the AI's
 /// attention and GCP login.
 class PaneHeader extends StatelessWidget {
-  const PaneHeader({super.key, required this.pane, required this.attention});
+  const PaneHeader({
+    super.key,
+    required this.pane,
+    required this.attention,
+    this.onClose,
+  });
 
   final PaneContext pane;
   final ValueListenable<Attention> attention;
+
+  /// Closes the pane; the tab goes with its last pane.
+  final VoidCallback? onClose;
 
   @override
   Widget build(BuildContext context) {
@@ -83,6 +91,10 @@ class PaneHeader extends StatelessWidget {
                   constraints: const BoxConstraints(maxWidth: 260),
                   child: _GcpChip(info: pane.gcp!, pal: pal),
                 ),
+              if (onClose != null) ...[
+                const SizedBox(width: 10),
+                _CloseButton(pal: pal, onTap: onClose!),
+              ],
             ],
           ),
         );
@@ -243,5 +255,27 @@ class _GcpChip extends StatelessWidget {
   static String _shortAccount(String account) {
     final at = account.indexOf('@');
     return at > 0 ? account.substring(0, at) : account;
+  }
+}
+
+class _CloseButton extends StatelessWidget {
+  const _CloseButton({required this.pal, required this.onTap});
+
+  final TemaePalette pal;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Tooltip(
+      message: 'ペインを閉じる（⌘W）',
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(4),
+        child: Padding(
+          padding: const EdgeInsets.all(3),
+          child: Icon(Icons.close, size: 15, color: pal.textMuted),
+        ),
+      ),
+    );
   }
 }

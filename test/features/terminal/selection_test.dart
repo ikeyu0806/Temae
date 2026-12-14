@@ -70,14 +70,20 @@ void main() {
     test('after lines scroll down, or are inserted and deleted', () {
       t.write('\x1b[?1049h\x1b[Ha\r\nb\r\nc\r\nd\r\ne');
       t.write('\x1b[H\x1bM'); // reverse index at the top
-      expect([for (var y = 0; y < 5; y++) _select(t, y)],
-          ['', 'a', 'b', 'c', 'd']);
+      expect(
+        [for (var y = 0; y < 5; y++) _select(t, y)],
+        ['', 'a', 'b', 'c', 'd'],
+      );
       t.write('\x1b[H\x1b[M');
-      expect([for (var y = 0; y < 5; y++) _select(t, y)],
-          ['a', 'b', 'c', 'd', '']);
+      expect(
+        [for (var y = 0; y < 5; y++) _select(t, y)],
+        ['a', 'b', 'c', 'd', ''],
+      );
       t.write('\x1b[H\x1b[2L');
-      expect([for (var y = 0; y < 5; y++) _select(t, y)],
-          ['', '', 'a', 'b', 'c']);
+      expect(
+        [for (var y = 0; y < 5; y++) _select(t, y)],
+        ['', '', 'a', 'b', 'c'],
+      );
     });
 
     test('keeps gaps the cursor jumped over, and no trailing blanks', () {
@@ -134,9 +140,9 @@ void main() {
       await tester.pump();
     }
 
-    RenderTerminal render(WidgetTester tester) =>
-        tester.state<TerminalViewState>(find.byType(TerminalView))
-            .renderTerminal;
+    RenderTerminal render(WidgetTester tester) => tester
+        .state<TerminalViewState>(find.byType(TerminalView))
+        .renderTerminal;
 
     /// The middle of cell ([x], [y]).
     Offset cell(WidgetTester tester, int x, int y) {
@@ -217,7 +223,8 @@ void main() {
       c.setSelection(t.buffer.createAnchor(0, 0), t.buffer.createAnchor(12, 0));
       await tester.pump();
       final r = render(tester);
-      final origin = r.localToGlobal(Offset.zero) -
+      final origin =
+          r.localToGlobal(Offset.zero) -
           tester.getTopLeft(find.byKey(const Key('view')));
       final boundary = tester.renderObject<RenderRepaintBoundary>(
         find.byKey(const Key('view')),

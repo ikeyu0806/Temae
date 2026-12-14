@@ -22,6 +22,7 @@ class TerminalPane extends StatelessWidget {
     required this.claudeSetup,
     this.fontSize = 13,
     this.onShortcut,
+    this.onClose,
     this.dimmed = false,
   });
 
@@ -31,6 +32,9 @@ class TerminalPane extends StatelessWidget {
 
   /// The window's shortcuts get each key first (⌘T, ⌘1, ⌘＋ …).
   final bool Function(KeyEvent event)? onShortcut;
+
+  /// The header's × button: closes this pane (⌘W).
+  final VoidCallback? onClose;
 
   /// A split that does not have the keyboard is a little faded, like
   /// Ghostty's unfocused splits.
@@ -66,7 +70,11 @@ class TerminalPane extends StatelessWidget {
       child: Column(
         children: [
           WindowDragArea(
-            child: PaneHeader(pane: pane.context, attention: session.attention),
+            child: PaneHeader(
+              pane: pane.context,
+              attention: session.attention,
+              onClose: onClose,
+            ),
           ),
           Expanded(
             child: ColoredBox(

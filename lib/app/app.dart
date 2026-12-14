@@ -224,6 +224,8 @@ class _TemaeHomeState extends State<TemaeHome> {
                                                   fontSize:
                                                       widget.settings.fontSize,
                                                   onShortcut: _shortcuts.handle,
+                                                  onClose: () => _workspaces
+                                                      .closePane(pane),
                                                   dimmed:
                                                       ws.length > 1 &&
                                                       !ws.zoomed &&

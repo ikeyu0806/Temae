@@ -82,6 +82,21 @@ void main() {
     expect(cwdOf(tab.focused), b);
   });
 
+  test('a pane whose shell exits cleanly closes; a failed one stays', () async {
+    final tab = ws.add(cwd: a);
+    final first = tab.focused;
+    final second = ws.split(SplitDirection.right, cwd: b)!;
+    final third = ws.split(SplitDirection.down, cwd: b)!;
+
+    second.session.finish(0);
+    await Future<void>.delayed(Duration.zero);
+    expect(tab.panes, [first, third]);
+
+    third.session.finish(1);
+    await Future<void>.delayed(Duration.zero);
+    expect(tab.panes, [first, third]);
+  });
+
   test('the last pane of the last tab is replaced, never left empty', () {
     ws.add(cwd: a);
     ws.closePane();

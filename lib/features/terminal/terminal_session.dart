@@ -189,11 +189,7 @@ class TerminalSession extends ChangeNotifier implements AttentionSource {
         .transform(const Utf8Decoder(allowMalformed: true))
         .listen(terminal.write);
 
-    pty.exitCode.then((code) {
-      exitCode = code;
-      terminal.write('\r\n[zsh が終了しました（$code）]\r\n');
-      notifyListeners();
-    });
+    pty.exitCode.then(finish);
 
     terminal.onOutput = (data) {
       if (!exited) pty.write(const Utf8Encoder().convert(data));
@@ -201,6 +197,14 @@ class TerminalSession extends ChangeNotifier implements AttentionSource {
     terminal.onResize = (w, h, pw, ph) {
       if (!exited) pty.resize(h, w);
     };
+  }
+
+  /// The shell ended with [code] (`exit`, ⌃D, or it was killed).
+  void finish(int code) {
+    if (exited) return;
+    exitCode = code;
+    terminal.write('\r\n[zsh が終了しました（$code）]\r\n');
+    notifyListeners();
   }
 
   @override
